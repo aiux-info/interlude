@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Interlude — デジタル線香花火（禅・ライフゲーム・アート）</title>
+<style>
+  * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background: #04050a;
+    color: #e2e8f0;
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Hiragino Sans", Meiryo, sans-serif;
+    overflow: hidden;
+  }
+  .stage {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 16px;
+  }
+  .brand-title {
+    width: min(86vw, 480px);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 2px;
+  }
+  .brand-lockup {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    color: #cbd5e1;
+    white-space: nowrap;
+  }
+  .brand-mark {
+    font-size: 25px;
+    line-height: 1;
+    font-weight: 650;
+    letter-spacing: -0.12em;
+    color: #f8fafc;
+    text-shadow: 0 0 14px rgba(226, 232, 240, 0.24);
+  }
+  .brand-name {
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    color: #94a3b8;
+  }
+  .work-title {
+    text-align: left;
+    color: #e2e8f0;
+    line-height: 1.35;
+  }
+  .work-title .en {
+    display: block;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 16px;
+    letter-spacing: 0.13em;
+    color: #f1f5f9;
+  }
+  .work-title .jp {
+    display: block;
+    margin-top: 3px;
+    font-size: 10px;
+    letter-spacing: 0.18em;
+    color: #94a3b8;
+  }
+  .hud-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: min(86vw, 480px);
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    color: #94a3b8;
+  }
+  .taps-dots {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #f8fafc;
+    box-shadow: 0 0 12px rgba(248, 250, 252, 0.85);
+    transition: transform 0.35s ease, opacity 0.35s ease, background 0.35s ease, box-shadow 0.35s ease;
+  }
+  .dot.used {
+    background: #1e293b;
+    box-shadow: none;
+    transform: scale(0.75);
+    opacity: 0.45;
+  }
+  .canvas-frame {
+    position: relative;
+    border-radius: 16px;
+    overflow: hidden;
+    background: #05070c;
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(148, 163, 184, 0.12);
+  }
+  canvas {
+    display: block;
+    cursor: crosshair;
+    touch-action: manipulation;
+  }
+  .controls {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+  }
+  button {
+    background: rgba(15, 23, 42, 0.85);
+    color: #cbd5e1;
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    border-radius: 999px;
+    padding: 8px 16px;
+    font-size: 12px;
+    letter-spacing: 0.05em;
+    cursor: pointer;
+    transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+  }
+  button:hover {
+    background: rgba(30, 41, 59, 0.95);
+    color: #ffffff;
+    border-color: rgba(248, 250, 252, 0.45);
+  }
+  button.active {
+    background: rgba(51, 65, 85, 0.9);
+    color: #f8fafc;
+    border-color: rgba(248, 250, 252, 0.42);
+  }
+  .speed-control {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: min(86vw, 320px);
+    color: #64748b;
+    font-size: 11px;
+    letter-spacing: 0.06em;
+  }
+  .speed-control span {
+    white-space: nowrap;
+  }
+  input[type="range"]#speed-slider {
+    -webkit-appearance: none;
+    appearance: none;
+    flex: 1;
+    height: 2px;
+    background: rgba(148, 163, 184, 0.28);
+    border-radius: 999px;
+    outline: none;
+    cursor: pointer;
+  }
+  input[type="range"]#speed-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #e2e8f0;
+    box-shadow: 0 0 10px rgba(248, 250, 252, 0.7);
+    transition: transform 0.2s ease;
+  }
+  input[type="range"]#speed-slider::-webkit-slider-thumb:hover {
+    transform: scale(1.2);
+  }
+  input[type="range"]#speed-slider::-moz-range-thumb {
+    width: 12px;
+    height: 12px;
+    border: none;
+    border-radius: 50%;
+    background: #e2e8f0;
+    box-shadow: 0 0 10px rgba(248, 250, 252, 0.7);
+    cursor: pointer;
+  }
+  .caption {
+    font-size: 11px;
+    color: #64748b;
+    letter-spacing: 0.06em;
+    min-height: 16px;
+    text-align: center;
+  }
+</style>
+</head>
+<body>
+<div class="stage">
+  <header class="brand-title" aria-label="Interlude デジタル線香花火 — AiUX Garage">
+    <div class="work-title">
+      <span class="en">Interlude</span>
+      <span class="jp">デジタル線香花火</span>
+    </div>
+    <div class="brand-lockup">
+      <span class="brand-mark" aria-label="AiUX">i!</span>
+      <span class="brand-name">AiUX Garage</span>
+    </div>
+  </header>
+  <div class="hud-top">
+    <span id="gen-label">GEN 000</span>
+    <div class="taps-dots" id="tap-dots" aria-label="残り介入回数">
+      <span class="dot"></span>
+      <span class="dot"></span>
+      <span class="dot"></span>
+      <span class="dot"></span>
+      <span class="dot"></span>
+    </div>
+  </div>
+
+  <div class="canvas-frame">
+    <canvas id="art" width="420" height="420"></canvas>
+  </div>
+
+  <div class="controls">
+    <button type="button" id="btn-pause">PAUSE</button>
+    <button type="button" id="btn-reseed">CLEAR</button>
+    <button type="button" id="btn-bgm" class="active">BGM: ON</button>
+    <button type="button" id="btn-se" class="active">SE: ON</button>
+  </div>
+
+  <div class="speed-control">
+    <span>SLOW</span>
+    <input type="range" id="speed-slider" min="400" max="4000" step="100" value="1800" aria-label="点滅速度">
+    <span>FAST</span>
+    <span id="speed-val" style="min-width: 34px; text-align: right;">1.8s</span>
+  </div>
+
+  <div class="caption" id="caption">静かな黒から始まる — 5つの種を置いて、深い呼吸のように移ろうのを眺める</div>
+</div>
+
+<script>
+(function() {
+  var N = 32;
+  var MAX_TAPS = 5;
+  var grid = [];
+  var age = [];        // 生存してからの経過世代（色変化に利用）
+  var display = [];    // 画面上の明るさ・不透明度（0〜1：生誕と消失をなめらかに補間）
+  var lastHue = [];    // 消えたあとも元の色を保ちながらフェードさせるための色相記憶
+  var ripples = [];    // タップ時の光の滲みエフェクト
+  var gen = 0;
+  var tapsLeft = MAX_TAPS;
+  var paused = false;
+  var finished = false;
+  var hueBase = Math.floor(Math.random() * 360);
+  var lastStepTime = 0;
+  var lastFrameTime = 0;
+  var stepInterval = 1800; // ms per generation
+
+  // Web Audio API（外部音源不要の禅アンビエントBGM＋水滴/鈴のようなタップ音）
+  var audioCtx = null;
+  var bgmMaster = null;
+  var seMaster = null;
+  var bgmEnabled = true;
+  var seEnabled = true;
+  var bgmStarted = false;
+  var droneTimer = null;
+
+  var canvas = document.getElementById("art");
+  var ctx = canvas.getContext("2d");
+  var genLabel = document.getElementById("gen-label");
+  var dotsEl = document.getElementById("tap-dots");
+  var captionEl = document.getElementById("caption");
+  var btnPause = document.getElementById("btn-pause");
+  var btnReseed = document.getElementById("btn-reseed");
+  var btnBgm = document.getElementById("btn-bgm");
+  var btnSe = document.getElementById("btn-se");
+  var speedSlider = document.getElementById("speed-slider");
+  var speedVal = document.getElementById("speed-val");
+
+  function ensureAudio() {
+    if (!audioCtx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      audioCtx = new AC();
+
+      bgmMaster = audioCtx.createGain();
+      bgmMaster.gain.value = bgmEnabled ? 0.16 : 0.0;
+      bgmMaster.connect(audioCtx.destination);
+
+      seMaster = audioCtx.createGain();
+      seMaster.gain.value = seEnabled ? 0.24 : 0.0;
+      seMaster.connect(audioCtx.destination);
+    }
+    if (audioCtx.state === "suspended") {
+      audioCtx.resume();
+    }
+    if (!bgmStarted && audioCtx) {
+      startZenBgm();
+    }
+    return audioCtx;
+  }
+
+  function startZenBgm() {
+    if (!audioCtx || !bgmMaster || bgmStarted) return;
+    bgmStarted = true;
+
+    // 深いローパスフィルタを通した静かな和音ドローン（D3, A3, E4, F#4 の落ち着いた響き）
+    var filter = audioCtx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.value = 420;
+    filter.Q.value = 0.7;
+    filter.connect(bgmMaster);
+
+    var freqs = [146.83, 220.00, 329.63, 369.99];
+    freqs.forEach(function(freq, idx) {
+      var osc = audioCtx.createOscillator();
+      var g = audioCtx.createGain();
+      osc.type = idx % 2 === 0 ? "sine" : "triangle";
+      osc.frequency.value = freq;
+      g.gain.value = idx === 0 ? 0.22 : 0.08;
+
+      // ゆっくりしたLFOで呼吸のように音量を揺らす
+      var lfo = audioCtx.createOscillator();
+      var lfoGain = audioCtx.createGain();
+      lfo.type = "sine";
+      lfo.frequency.value = 0.06 + idx * 0.015;
+      lfoGain.gain.value = 0.03;
+      lfo.connect(lfoGain);
+      lfoGain.connect(g.gain);
+
+      osc.connect(g);
+      g.connect(filter);
+      osc.start();
+      lfo.start();
+    });
+
+    // ときどき遠くで鳴るメロディックなフレーズ（フーン・ティーン・トーンなどのバリエーション）
+    var motifs = [
+      // 1. 「フーン・フーン」：低い暖かな倍音がゆったり重なる
+      {
+        notes: [
+          { freq: 220.00, offset: 0.0, dur: 3.6, peak: 0.048, slideTo: 217.5, type: "sine", cutoff: 520 },
+          { freq: 293.66, offset: 1.15, dur: 4.0, peak: 0.040, slideTo: 291.0, type: "triangle", cutoff: 560 }
+        ],
+        nextMin: 2200, nextRand: 1700
+      },
+      // 2. 「ティーン」：澄んだ高めの鈴音が一筋すっと抜ける
+      {
+        notes: [
+          { freq: 659.25, offset: 0.0, dur: 2.8, peak: 0.036, slideTo: 659.25, type: "sine", cutoff: 1400 }
+        ],
+        nextMin: 1900, nextRand: 1600
+      },
+      // 3. 「トーン」：中音域で落ち着いて着地する響き
+      {
+        notes: [
+          { freq: 329.63, offset: 0.0, dur: 3.4, peak: 0.044, slideTo: 329.63, type: "triangle", cutoff: 780 }
+        ],
+        nextMin: 2000, nextRand: 1600
+      },
+      // 4. 「ティーン・トーン」：高いきらめきから落ち着いた音へ降りる小さな旋律
+      {
+        notes: [
+          { freq: 587.33, offset: 0.0, dur: 2.2, peak: 0.034, slideTo: 587.33, type: "sine", cutoff: 1300 },
+          { freq: 440.00, offset: 0.72, dur: 3.5, peak: 0.042, slideTo: 440.00, type: "triangle", cutoff: 820 }
+        ],
+        nextMin: 2200, nextRand: 1700
+      },
+      // 5. 「フーン・ティーン」：深い低音から澄んだ上音へそっと広がるフレーズ
+      {
+        notes: [
+          { freq: 196.00, offset: 0.0, dur: 3.8, peak: 0.046, slideTo: 194.5, type: "sine", cutoff: 480 },
+          { freq: 523.25, offset: 0.95, dur: 2.9, peak: 0.032, slideTo: 523.25, type: "sine", cutoff: 1250 }
+        ],
+        nextMin: 2300, nextRand: 1800
+      },
+      // 6. 「ポー・ティーン・トーン」：柔らかな低音から澄んだ鈴音へ上り、中音へ静かに収まる3音
+      {
+        notes: [
+          { freq: 220.00, offset: 0.0, dur: 3.2, peak: 0.042, slideTo: 220.00, type: "triangle", cutoff: 620 },
+          { freq: 783.99, offset: 0.68, dur: 2.3, peak: 0.030, slideTo: 783.99, type: "sine", cutoff: 1500 },
+          { freq: 440.00, offset: 1.45, dur: 3.4, peak: 0.040, slideTo: 440.00, type: "sine", cutoff: 800 }
+        ],
+        nextMin: 2400, nextRand: 1800
+      },
+      // 7. 「トゥルル・フーン」：小さな水の雫が2つこぼれて深い余韻に溶けるフレーズ
+      {
+        notes: [
+          { freq: 587.33, offset: 0.0, dur: 1.5, peak: 0.030, slideTo: 587.33, type: "sine", cutoff: 1350 },
+          { freq: 659.25, offset: 0.34, dur: 1.7, peak: 0.032, slideTo: 659.25, type: "sine", cutoff: 1400 },
+          { freq: 293.66, offset: 0.92, dur: 3.8, peak: 0.044, slideTo: 291.5, type: "triangle", cutoff: 640 }
+        ],
+        nextMin: 2300, nextRand: 1800
+      },
+      // 8. 「カーン（遠鳴り）」：少し長めに響いて空気に溶けていく澄んだ単音
+      {
+        notes: [
+          { freq: 880.00, offset: 0.0, dur: 4.2, peak: 0.028, slideTo: 878.0, type: "sine", cutoff: 1600 }
+        ],
+        nextMin: 2200, nextRand: 1700
+      },
+      // 8b. 「コーン（高音遠鳴り）」：高めで澄んだ音がわずかに輪郭を保ちながらすっと消える響き
+      {
+        notes: [
+          { freq: 1046.50, offset: 0.0, dur: 2.5, peak: 0.027, slideTo: 1044.0, type: "triangle", cutoff: 2100 },
+          { freq: 1046.50, offset: 0.0, dur: 2.7, peak: 0.018, slideTo: 1046.50, type: "sine", cutoff: 2400 }
+        ],
+        nextMin: 2100, nextRand: 1700
+      },
+      // 9. 「フワァ・トーン」：ピッチがわずかに上がってから落ち着く、呼吸のような揺らぎ
+      {
+        notes: [
+          { freq: 261.63, offset: 0.0, dur: 2.6, peak: 0.038, slideTo: 277.18, type: "sine", cutoff: 700 },
+          { freq: 329.63, offset: 1.10, dur: 3.5, peak: 0.042, slideTo: 329.63, type: "triangle", cutoff: 820 }
+        ],
+        nextMin: 2200, nextRand: 1800
+      }
+    ];
+    var lastMotifIdx = -1;
+
+    function triggerSingleNote(nSpec, baseTime) {
+      var startAt = baseTime + nSpec.offset;
+      var attack = Math.min(0.32, nSpec.dur * 0.14);
+
+      var filter = audioCtx.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.setValueAtTime(nSpec.cutoff || 900, startAt);
+      filter.Q.value = 0.6;
+
+      var osc = audioCtx.createOscillator();
+      var gain = audioCtx.createGain();
+      osc.type = nSpec.type || "sine";
+      osc.frequency.setValueAtTime(nSpec.freq, startAt);
+      if (nSpec.slideTo && nSpec.slideTo !== nSpec.freq) {
+        osc.frequency.linearRampToValueAtTime(nSpec.slideTo, startAt + nSpec.dur);
+      }
+
+      gain.gain.setValueAtTime(0.0001, startAt);
+      gain.gain.linearRampToValueAtTime(nSpec.peak, startAt + attack);
+      gain.gain.exponentialRampToValueAtTime(0.0001, startAt + nSpec.dur);
+
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(bgmMaster);
+
+      osc.start(startAt);
+      osc.stop(startAt + nSpec.dur + 0.08);
+    }
+
+    function scheduleChime() {
+      if (!audioCtx || !bgmMaster) return;
+      var delay = 2200 + Math.floor(Math.random() * 1700);
+      if (bgmEnabled && !paused && audioCtx.state === "running") {
+        var idx = Math.floor(Math.random() * motifs.length);
+        if (idx === lastMotifIdx) {
+          idx = (idx + 1) % motifs.length;
+        }
+        lastMotifIdx = idx;
+
+        var motif = motifs[idx];
+        var now = audioCtx.currentTime;
+        for (var i = 0; i < motif.notes.length; i++) {
+          triggerSingleNote(motif.notes[i], now);
+        }
+        delay = motif.nextMin + Math.floor(Math.random() * motif.nextRand);
+      }
+      droneTimer = setTimeout(scheduleChime, delay);
+    }
+    droneTimer = setTimeout(scheduleChime, 1100);
+  }
+
+  function playTapSound(tapIndex, r, c) {
+    var ctxAudio = ensureAudio();
+    if (!ctxAudio || !seMaster || !seEnabled) return;
+
+    var now = ctxAudio.currentTime;
+    // 5回の介入ごとに少しずつ澄んだ音階を重ねる（ヨナ抜き／ペンタトニック系の落ち着く音）
+    var pentatonic = [523.25, 587.33, 659.25, 783.99, 880.00];
+    var posFactor = ((r + c) % 5) * 18;
+    var baseFreq = pentatonic[Math.min(pentatonic.length - 1, tapIndex)] + posFactor;
+
+    // 1. 澄んだ水滴・小さな鈴のようなサイン波
+    var osc = ctxAudio.createOscillator();
+    var gain = ctxAudio.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(baseFreq * 1.12, now);
+    osc.frequency.exponentialRampToValueAtTime(baseFreq, now + 0.09);
+
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.32, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.35);
+
+    osc.connect(gain);
+    gain.connect(seMaster);
+    osc.start(now);
+    osc.stop(now + 1.4);
+
+    // 2. ふんわり広がる上の倍音（光の滲みに合わせる）
+    var overtone = ctxAudio.createOscillator();
+    var overGain = ctxAudio.createGain();
+    overtone.type = "sine";
+    overtone.frequency.setValueAtTime(baseFreq * 1.5, now);
+
+    overGain.gain.setValueAtTime(0.0001, now);
+    overGain.gain.linearRampToValueAtTime(0.08, now + 0.03);
+    overGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.9);
+
+    overtone.connect(overGain);
+    overGain.connect(seMaster);
+    overtone.start(now);
+    overtone.stop(now + 0.95);
+  }
+
+  function setBgmState(on) {
+    bgmEnabled = on;
+    btnBgm.textContent = "BGM: " + (bgmEnabled ? "ON" : "OFF");
+    btnBgm.classList.toggle("active", bgmEnabled);
+    if (bgmEnabled) {
+      var a = ensureAudio();
+      if (a && bgmMaster) {
+        bgmMaster.gain.cancelScheduledValues(a.currentTime);
+        bgmMaster.gain.setTargetAtTime(0.16, a.currentTime, 0.25);
+      }
+    } else if (audioCtx && bgmMaster) {
+      bgmMaster.gain.cancelScheduledValues(audioCtx.currentTime);
+      bgmMaster.gain.setTargetAtTime(0.0, audioCtx.currentTime, 0.15);
+    }
+  }
+
+  function setSeState(on) {
+    seEnabled = on;
+    btnSe.textContent = "SE: " + (seEnabled ? "ON" : "OFF");
+    btnSe.classList.toggle("active", seEnabled);
+    if (seEnabled) {
+      var a = ensureAudio();
+      if (a && seMaster) {
+        seMaster.gain.cancelScheduledValues(a.currentTime);
+        seMaster.gain.setTargetAtTime(0.24, a.currentTime, 0.08);
+      }
+    } else if (audioCtx && seMaster) {
+      seMaster.gain.cancelScheduledValues(audioCtx.currentTime);
+      seMaster.gain.setTargetAtTime(0.0, audioCtx.currentTime, 0.05);
+    }
+  }
+
+  function applySpeed(raw) {
+    stepInterval = 4400 - Number(raw);
+    speedVal.textContent = (stepInterval / 1000).toFixed(1) + "s";
+  }
+
+  speedSlider.addEventListener("input", function() {
+    applySpeed(speedSlider.value);
+  });
+
+  function make2D(val) {
+    var arr = [];
+    for (var r = 0; r < N; r++) {
+      arr.push(new Array(N).fill(val));
+    }
+    return arr;
+  }
+
+  function resize() {
+    var maxSide = Math.min(window.innerWidth - 36, window.innerHeight - 210, 480);
+    if (maxSide < 240) maxSide = 240;
+    var size = Math.floor(maxSide / N) * N;
+    canvas.width = size;
+    canvas.height = size;
+  }
+
+  function updateDots() {
+    var dots = dotsEl.children;
+    for (var i = 0; i < dots.length; i++) {
+      if (i < tapsLeft) dots[i].classList.remove("used");
+      else dots[i].classList.add("used");
+    }
+  }
+
+  function seedPattern() {
+    grid = make2D(0);
+    age = make2D(0);
+    display = make2D(0);
+    lastHue = make2D(hueBase);
+    ripples = [];
+    gen = 0;
+    tapsLeft = MAX_TAPS;
+    finished = false;
+    paused = false;
+    btnPause.textContent = "PAUSE";
+    hueBase = Math.floor(Math.random() * 360);
+
+    genLabel.textContent = "GEN 000";
+    captionEl.textContent = "静かな黒から始まる — 5つの種を置いて、深い呼吸のように移ろうのを眺める";
+    updateDots();
+  }
+
+  function step() {
+    var nextGrid = make2D(0);
+    var nextAge = make2D(0);
+    var aliveCount = 0;
+
+    for (var r = 0; r < N; r++) {
+      for (var c = 0; c < N; c++) {
+        var nb = 0;
+        for (var dr = -1; dr <= 1; dr++) {
+          for (var dc = -1; dc <= 1; dc++) {
+            if (dr === 0 && dc === 0) continue;
+            var nr = (r + dr + N) % N;
+            var nc = (c + dc + N) % N;
+            nb += grid[nr][nc];
+          }
+        }
+
+        if (grid[r][c] === 1) {
+          if (nb === 2 || nb === 3) {
+            nextGrid[r][c] = 1;
+            nextAge[r][c] = age[r][c] + 1;
+            aliveCount++;
+          }
+        } else {
+          if (nb === 3) {
+            nextGrid[r][c] = 1;
+            nextAge[r][c] = 1;
+            aliveCount++;
+          }
+        }
+      }
+    }
+
+    grid = nextGrid;
+    age = nextAge;
+    gen += 1;
+    genLabel.textContent = "GEN " + String(gen).padStart(3, "0");
+
+    if (gen % 10 === 0) {
+      hueBase = (hueBase + 14) % 360;
+    }
+
+    if (aliveCount === 0 && !finished && tapsLeft < MAX_TAPS) {
+      finished = true;
+      captionEl.textContent = "静寂 — 光が還り、余白だけが残りました（CLEAR で新しい呼吸へ）";
+    }
+  }
+
+  function cellColorParams(r, c, cellAge) {
+    var blend = Math.min(1, (gen + cellAge * 2) / 32);
+    var hue = (hueBase + gen * 0.9 + cellAge * 10 + r * 3 + c * 5) % 360;
+    var sat = Math.round(blend * 78);
+    var light = Math.round(97 - blend * 33);
+    return { hue: hue, sat: sat, light: light };
+  }
+
+  function updateVisuals(dt) {
+    var scale = 1800 / stepInterval;
+    var fadeInSpeed = dt * 0.85 * scale;
+    var fadeOutSpeed = dt * 0.28 * scale;
+
+    for (var r = 0; r < N; r++) {
+      for (var c = 0; c < N; c++) {
+        if (grid[r][c] === 1) {
+          display[r][c] = Math.min(1, display[r][c] + fadeInSpeed);
+          lastHue[r][c] = cellColorParams(r, c, age[r][c]).hue;
+        } else {
+          display[r][c] = Math.max(0, display[r][c] - fadeOutSpeed);
+        }
+      }
+    }
+
+    for (var i = ripples.length - 1; i >= 0; i--) {
+      var rp = ripples[i];
+      rp.r += rp.speed * dt;
+      rp.alpha -= dt * 0.24;
+      if (rp.alpha <= 0) {
+        ripples.splice(i, 1);
+      }
+    }
+  }
+
+  function draw() {
+    var w = canvas.width;
+    var cell = w / N;
+    var baseRadius = cell * 0.36;
+
+    ctx.save();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "#05070c";
+    ctx.fillRect(0, 0, w, w);
+    ctx.restore();
+
+    for (var i = 0; i < ripples.length; i++) {
+      var rp = ripples[i];
+      ctx.save();
+      var grad = ctx.createRadialGradient(rp.x, rp.y, 0, rp.x, rp.y, rp.r);
+      grad.addColorStop(0, "hsla(" + rp.hue + ", 85%, 75%, " + (rp.alpha * 0.28).toFixed(3) + ")");
+      grad.addColorStop(1, "hsla(" + rp.hue + ", 85%, 55%, 0)");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    for (var r = 0; r < N; r++) {
+      for (var c = 0; c < N; c++) {
+        var v = display[r][c];
+        if (v < 0.015) continue;
+
+        var cx = c * cell + cell * 0.5;
+        var cy = r * cell + cell * 0.5;
+        var isAlive = grid[r][c] === 1;
+        var p = isAlive
+          ? cellColorParams(r, c, age[r][c])
+          : { hue: lastHue[r][c], sat: 68, light: 54 };
+
+        var rad = baseRadius * (0.6 + v * 0.4);
+        var col = "hsla(" + p.hue.toFixed(1) + ", " + p.sat + "%, " + p.light + "%, " + v.toFixed(3) + ")";
+        var glowCol = "hsla(" + p.hue.toFixed(1) + ", " + Math.max(20, p.sat) + "%, " + Math.max(50, p.light - 6) + "%, " + (v * 0.85).toFixed(3) + ")";
+
+        ctx.save();
+        ctx.shadowBlur = cell * (0.45 + v * 0.9);
+        ctx.shadowColor = glowCol;
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+  }
+
+  canvas.addEventListener("pointerdown", function(e) {
+    ensureAudio();
+    if (tapsLeft <= 0) {
+      captionEl.textContent = "5つの種を置き終えました — CLEAR で最初からやり直せます";
+      return;
+    }
+    var rect = canvas.getBoundingClientRect();
+    var c = Math.floor((e.clientX - rect.left) / (rect.width / N));
+    var r = Math.floor((e.clientY - rect.top) / (rect.height / N));
+    if (r < 0 || r >= N || c < 0 || c >= N) return;
+
+    var tapIndex = MAX_TAPS - tapsLeft;
+    playTapSound(tapIndex, r, c);
+
+    var cell = canvas.width / N;
+    var nextHue = (hueBase + 28) % 360;
+    ripples.push({
+      x: c * cell + cell * 0.5,
+      y: r * cell + cell * 0.5,
+      r: cell * 0.5,
+      speed: cell * 2.1,
+      alpha: 1,
+      hue: nextHue
+    });
+
+    var offsets = [[0,0], [-1,0], [1,0], [0,-1], [0,1]];
+    for (var i = 0; i < offsets.length; i++) {
+      var nr = (r + offsets[i][0] + N) % N;
+      var nc = (c + offsets[i][1] + N) % N;
+      grid[nr][nc] = 1;
+      age[nr][nc] = 1;
+      display[nr][nc] = Math.max(display[nr][nc], 0.18);
+      lastHue[nr][nc] = nextHue;
+    }
+    tapsLeft -= 1;
+    finished = false;
+    hueBase = nextHue;
+    updateDots();
+    captionEl.textContent = "介入 " + (MAX_TAPS - tapsLeft) + "/" + MAX_TAPS + " — 残り " + tapsLeft + " 回";
+    draw();
+  });
+
+  btnPause.addEventListener("click", function() {
+    ensureAudio();
+    paused = !paused;
+    btnPause.textContent = paused ? "RESUME" : "PAUSE";
+  });
+
+  btnReseed.addEventListener("click", function() {
+    ensureAudio();
+    seedPattern();
+    draw();
+  });
+
+  btnBgm.addEventListener("click", function() {
+    setBgmState(!bgmEnabled);
+  });
+
+  btnSe.addEventListener("click", function() {
+    setSeState(!seEnabled);
+  });
+
+  window.addEventListener("resize", function() {
+    resize();
+    draw();
+  });
+
+  function loop(now) {
+    if (!lastFrameTime) lastFrameTime = now;
+    var dt = Math.min(0.1, (now - lastFrameTime) / 1000);
+    lastFrameTime = now;
+
+    if (!paused) {
+      if (now - lastStepTime >= stepInterval) {
+        step();
+        lastStepTime = now;
+      }
+      updateVisuals(dt);
+    }
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  speedSlider.value = 2600;
+  applySpeed(speedSlider.value);
+  resize();
+  seedPattern();
+  draw();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
