@@ -640,4 +640,244 @@
     btnPause.textContent = "PAUSE";
     hueBase = Math.floor(Math.random() * 360);
 
-    gen
+    genLabel.textContent = "GEN 000";
+    captionEl.textContent = "静かな黒から始まる — 5つの種を置いて、深い呼吸のように移ろうのを眺める";
+    updateDots();
+  }
+
+  function step() {
+    var nextGrid = make2D(0);
+    var nextAge = make2D(0);
+    var aliveCount = 0;
+
+    for (var r = 0; r < N; r++) {
+      for (var c = 0; c < N; c++) {
+        var nb = 0;
+        for (var dr = -1; dr <= 1; dr++) {
+          for (var dc = -1; dc <= 1; dc++) {
+            if (dr === 0 && dc === 0) continue;
+            var nr = (r + dr + N) % N;
+            var nc = (c + dc + N) % N;
+            nb += grid[nr][nc];
+          }
+        }
+
+        if (grid[r][c] === 1) {
+          if (nb === 2 || nb === 3) {
+            nextGrid[r][c] = 1;
+            nextAge[r][c] = age[r][c] + 1;
+            aliveCount++;
+          }
+        } else {
+          if (nb === 3) {
+            nextGrid[r][c] = 1;
+            nextAge[r][c] = 1;
+            aliveCount++;
+          }
+        }
+      }
+    }
+
+    grid = nextGrid;
+    age = nextAge;
+    gen += 1;
+    genLabel.textContent = "GEN " + String(gen).padStart(3, "0");
+
+    if (gen % 10 === 0) {
+      hueBase = (hueBase + 14) % 360;
+    }
+
+    if (aliveCount === 0 && !finished && tapsLeft < MAX_TAPS) {
+      finished = true;
+      captionEl.textContent = "静寂 — 光が還り、余白だけが残りました（CLEAR で新しい呼吸へ）";
+    }
+  }
+
+  function cellColorParams(r, c, cellAge) {
+    var blend = Math.min(1, (gen + cellAge * 2) / 32);
+    var hue = (hueBase + gen * 0.9 + cellAge * 10 + r * 3 + c * 5) % 360;
+    var sat = Math.round(blend * 78);
+    var light = Math.round(97 - blend * 33);
+    return { hue: hue, sat: sat, light: light };
+  }
+
+  function updateVisuals(dt) {
+    var scale = 1800 / stepInterval;
+    var fadeInSpeed = dt * 0.85 * scale;
+    var fadeOutSpeed = dt * 0.28 * scale;
+
+    for (var r = 0; r < N; r++) {
+      for (var c = 0; c < N; c++) {
+        if (grid[r][c] === 1) {
+          display[r][c] = Math.min(1, display[r][c] + fadeInSpeed);
+          lastHue[r][c] = cellColorParams(r, c, age[r][c]).hue;
+        } else {
+          display[r][c] = Math.max(0, display[r][c] - fadeOutSpeed);
+        }
+      }
+    }
+
+    for (var i = ripples.length - 1; i >= 0; i--) {
+      var rp = ripples[i];
+      rp.r += rp.speed * dt;
+      rp.alpha -= dt * 0.24;
+      if (rp.alpha <= 0) {
+        ripples.splice(i, 1);
+      }
+    }
+  }
+
+  function draw() {
+    var w = cssSize;
+    var cell = w / N;
+    var baseRadius = cell * 0.34;
+
+    ctx.globalCompositeOperation = "source-over";
+    ctx.fillStyle = "#05070c";
+    ctx.fillRect(0, 0, w, w);
+
+    // 滲み・グローは加算合成で重ねてPC/スマホ双方で自然なボケ味を出す
+    ctx.globalCompositeOperation = "lighter";
+
+    for (var i = 0; i < ripples.length; i++) {
+      var rp = ripples[i];
+      var grad = ctx.createRadialGradient(rp.x, rp.y, 0, rp.x, rp.y, rp.r);
+      grad.addColorStop(0, "hsla(" + rp.hue + ", 85%, 75%, " + (rp.alpha * 0.28).toFixed(3) + ")");
+      grad.addColorStop(1, "hsla(" + rp.hue + ", 85%, 55%, 0)");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    for (var r = 0; r < N; r++) {
+      for (var c = 0; c < N; c++) {
+        var v = display[r][c];
+        if (v < 0.015) continue;
+
+        var cx = c * cell + cell * 0.5;
+        var cy = r * cell + cell * 0.5;
+        var isAlive = grid[r][c] === 1;
+        var p = isAlive
+          ? cellColorParams(r, c, age[r][c])
+          : { hue: lastHue[r][c], sat: 68, light: 54 };
+
+        var satBucket = Math.round(p.sat / 20) * 20;
+        var sprite = getGlowSprite(p.hue, satBucket);
+        var glowDiameter = cell * (1.7 + v * 1.15);
+
+        ctx.globalAlpha = Math.min(1, v * 0.42);
+        ctx.drawImage(sprite, cx - glowDiameter * 0.5, cy - glowDiameter * 0.5, glowDiameter, glowDiameter);
+
+        var rad = baseRadius * (0.55 + v * 0.42);
+        ctx.globalAlpha = v;
+        ctx.fillStyle = "hsla(" + p.hue.toFixed(1) + ", " + p.sat + "%, " + p.light + "%, 1)";
+        ctx.beginPath();
+        ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = "source-over";
+  }
+
+  canvas.addEventListener("pointerdown", function(e) {
+    ensureAudio();
+    if (tapsLeft <= 0) {
+      captionEl.textContent = "5つの種を置き終えました — CLEAR で最初からやり直せます";
+      return;
+    }
+    var rect = canvas.getBoundingClientRect();
+    var c = Math.floor((e.clientX - rect.left) / (rect.width / N));
+    var r = Math.floor((e.clientY - rect.top) / (rect.height / N));
+    if (r < 0 || r >= N || c < 0 || c >= N) return;
+
+    var tapIndex = MAX_TAPS - tapsLeft;
+    playTapSound(tapIndex, r, c);
+
+    var cell = cssSize / N;
+    var nextHue = (hueBase + 28) % 360;
+    ripples.push({
+      x: c * cell + cell * 0.5,
+      y: r * cell + cell * 0.5,
+      r: cell * 0.5,
+      speed: cell * 2.1,
+      alpha: 1,
+      hue: nextHue
+    });
+
+    var offsets = [[0,0], [-1,0], [1,0], [0,-1], [0,1]];
+    for (var i = 0; i < offsets.length; i++) {
+      var nr = (r + offsets[i][0] + N) % N;
+      var nc = (c + offsets[i][1] + N) % N;
+      grid[nr][nc] = 1;
+      age[nr][nc] = 1;
+      display[nr][nc] = Math.max(display[nr][nc], 0.18);
+      lastHue[nr][nc] = nextHue;
+    }
+    tapsLeft -= 1;
+    finished = false;
+    hueBase = nextHue;
+    updateDots();
+    captionEl.textContent = "介入 " + (MAX_TAPS - tapsLeft) + "/" + MAX_TAPS + " — 残り " + tapsLeft + " 回";
+    draw();
+  });
+
+  document.addEventListener("visibilitychange", function() {
+    if (!document.hidden && audioCtx && (bgmEnabled || seEnabled)) {
+      audioCtx.resume().catch(function() {});
+    }
+  });
+
+  btnPause.addEventListener("click", function() {
+    ensureAudio();
+    paused = !paused;
+    btnPause.textContent = paused ? "RESUME" : "PAUSE";
+  });
+
+  btnReseed.addEventListener("click", function() {
+    ensureAudio();
+    seedPattern();
+    draw();
+  });
+
+  btnBgm.addEventListener("click", function() {
+    setBgmState(!bgmEnabled);
+  });
+
+  btnSe.addEventListener("click", function() {
+    setSeState(!seEnabled);
+  });
+
+  window.addEventListener("resize", function() {
+    resize();
+    draw();
+  });
+
+  function loop(now) {
+    if (!lastFrameTime) lastFrameTime = now;
+    var dt = Math.min(0.1, (now - lastFrameTime) / 1000);
+    lastFrameTime = now;
+
+    if (!paused) {
+      if (now - lastStepTime >= stepInterval) {
+        step();
+        lastStepTime = now;
+      }
+      updateVisuals(dt);
+    }
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  speedSlider.value = 2600;
+  applySpeed(speedSlider.value);
+  resize();
+  seedPattern();
+  draw();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
