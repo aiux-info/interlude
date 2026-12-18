@@ -3,22 +3,6 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="少しだけ介入して、あとは見守る。AiUX Garageのインタラクティブ・デジタルアート『Interlude』。">
-<meta name="theme-color" content="#04050a">
-<meta property="og:type" content="website">
-<meta property="og:locale" content="ja_JP">
-<meta property="og:site_name" content="AiUX Garage">
-<meta property="og:title" content="Interlude｜デジタル線香花火">
-<meta property="og:description" content="少しだけ介入して、あとは見守る。AiUX Garageのインタラクティブ・デジタルアート。">
-<meta property="og:url" content="https://aiux-info.github.io/interlude/">
-<meta property="og:image" content="https://aiux-info.github.io/interlude/ogp.png">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Interlude — デジタル線香花火。暗い背景に青や紫、ピンクの光の粒が広がるデジタルアート。">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Interlude｜デジタル線香花火">
-<meta name="twitter:description" content="少しだけ介入して、あとは見守る。AiUX Garageのインタラクティブ・デジタルアート。">
-<meta name="twitter:image" content="https://aiux-info.github.io/interlude/ogp.png">
 <title>Interlude — デジタル線香花火（禅・ライフゲーム・アート）</title>
 <style>
   * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
@@ -35,7 +19,7 @@
   .stage {
     position: relative;
     width: 100vw;
-    height: 100vh;
+    height: 100dvh;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -260,10 +244,10 @@
   var N = 32;
   var MAX_TAPS = 5;
   var grid = [];
-  var age = [];        // 生存してからの経過世代（色変化に利用）
-  var display = [];    // 画面上の明るさ・不透明度（0〜1：生誕と消失をなめらかに補間）
-  var lastHue = [];    // 消えたあとも元の色を保ちながらフェードさせるための色相記憶
-  var ripples = [];    // タップ時の光の滲みエフェクト
+  var age = [];
+  var display = [];
+  var lastHue = [];
+  var ripples = [];
   var gen = 0;
   var tapsLeft = MAX_TAPS;
   var paused = false;
@@ -271,15 +255,22 @@
   var hueBase = Math.floor(Math.random() * 360);
   var lastStepTime = 0;
   var lastFrameTime = 0;
-  var stepInterval = 1800; // ms per generation
+  var stepInterval = 1800;
+  var cssSize = 420;
+  var dpr = 1;
 
-  // Web Audio API（外部音源不要の禅アンビエントBGM＋水滴/鈴のようなタップ音）
+  // グロー用スプライトキャッシュ（色相バケット単位で事前生成し、スマホでも滑らかに滲ませる）
+  var glowSpriteCache = {};
+  var GLOW_BUCKETS = 36; // 10度刻み
+
+  // Web Audio API
   var audioCtx = null;
   var bgmMaster = null;
   var seMaster = null;
   var bgmEnabled = true;
   var seEnabled = true;
   var bgmStarted = false;
+  var audioUnlocked = false;
   var droneTimer = null;
 
   var canvas = document.getElementById("art");
@@ -294,6 +285,18 @@
   var speedSlider = document.getElementById("speed-slider");
   var speedVal = document.getElementById("speed-val");
 
+  function unlockAudioBuffer(ctxAudio) {
+    if (!ctxAudio || audioUnlocked) return;
+    try {
+      var buf = ctxAudio.createBuffer(1, 1, 22050);
+      var src = ctxAudio.createBufferSource();
+      src.buffer = buf;
+      src.connect(ctxAudio.destination);
+      src.start(0);
+      audioUnlocked = true;
+    } catch (_) {}
+  }
+
   function ensureAudio() {
     if (!audioCtx) {
       var AC = window.AudioContext || window.webkitAudioContext;
@@ -301,15 +304,18 @@
       audioCtx = new AC();
 
       bgmMaster = audioCtx.createGain();
-      bgmMaster.gain.value = bgmEnabled ? 0.16 : 0.0;
+      bgmMaster.gain.value = bgmEnabled ? 0.18 : 0.0;
       bgmMaster.connect(audioCtx.destination);
 
       seMaster = audioCtx.createGain();
-      seMaster.gain.value = seEnabled ? 0.24 : 0.0;
+      seMaster.gain.value = seEnabled ? 0.28 : 0.0;
       seMaster.connect(audioCtx.destination);
     }
-    if (audioCtx.state === "suspended") {
-      audioCtx.resume();
+
+    unlockAudioBuffer(audioCtx);
+
+    if (audioCtx.state === "suspended" || audioCtx.state === "interrupted") {
+      audioCtx.resume().catch(function() {});
     }
     if (!bgmStarted && audioCtx) {
       startZenBgm();
@@ -321,10 +327,9 @@
     if (!audioCtx || !bgmMaster || bgmStarted) return;
     bgmStarted = true;
 
-    // 深いローパスフィルタを通した静かな和音ドローン（D3, A3, E4, F#4 の落ち着いた響き）
     var filter = audioCtx.createBiquadFilter();
     filter.type = "lowpass";
-    filter.frequency.value = 420;
+    filter.frequency.value = 520;
     filter.Q.value = 0.7;
     filter.connect(bgmMaster);
 
@@ -334,9 +339,8 @@
       var g = audioCtx.createGain();
       osc.type = idx % 2 === 0 ? "sine" : "triangle";
       osc.frequency.value = freq;
-      g.gain.value = idx === 0 ? 0.22 : 0.08;
+      g.gain.value = idx === 0 ? 0.22 : 0.09;
 
-      // ゆっくりしたLFOで呼吸のように音量を揺らす
       var lfo = audioCtx.createOscillator();
       var lfoGain = audioCtx.createGain();
       lfo.type = "sine";
@@ -351,84 +355,73 @@
       lfo.start();
     });
 
-    // ときどき遠くで鳴るメロディックなフレーズ（フーン・ティーン・トーンなどのバリエーション）
     var motifs = [
-      // 1. 「フーン・フーン」：低い暖かな倍音がゆったり重なる
       {
         notes: [
-          { freq: 220.00, offset: 0.0, dur: 3.6, peak: 0.048, slideTo: 217.5, type: "sine", cutoff: 520 },
-          { freq: 293.66, offset: 1.15, dur: 4.0, peak: 0.040, slideTo: 291.0, type: "triangle", cutoff: 560 }
+          { freq: 220.00, offset: 0.0, dur: 3.6, peak: 0.052, slideTo: 217.5, type: "sine", cutoff: 580 },
+          { freq: 293.66, offset: 1.15, dur: 4.0, peak: 0.044, slideTo: 291.0, type: "triangle", cutoff: 640 }
         ],
         nextMin: 2200, nextRand: 1700
       },
-      // 2. 「ティーン」：澄んだ高めの鈴音が一筋すっと抜ける
       {
         notes: [
-          { freq: 659.25, offset: 0.0, dur: 2.8, peak: 0.036, slideTo: 659.25, type: "sine", cutoff: 1400 }
+          { freq: 659.25, offset: 0.0, dur: 2.8, peak: 0.040, slideTo: 659.25, type: "sine", cutoff: 1500 }
         ],
         nextMin: 1900, nextRand: 1600
       },
-      // 3. 「トーン」：中音域で落ち着いて着地する響き
       {
         notes: [
-          { freq: 329.63, offset: 0.0, dur: 3.4, peak: 0.044, slideTo: 329.63, type: "triangle", cutoff: 780 }
+          { freq: 329.63, offset: 0.0, dur: 3.4, peak: 0.048, slideTo: 329.63, type: "triangle", cutoff: 840 }
         ],
         nextMin: 2000, nextRand: 1600
       },
-      // 4. 「ティーン・トーン」：高いきらめきから落ち着いた音へ降りる小さな旋律
       {
         notes: [
-          { freq: 587.33, offset: 0.0, dur: 2.2, peak: 0.034, slideTo: 587.33, type: "sine", cutoff: 1300 },
-          { freq: 440.00, offset: 0.72, dur: 3.5, peak: 0.042, slideTo: 440.00, type: "triangle", cutoff: 820 }
+          { freq: 587.33, offset: 0.0, dur: 2.2, peak: 0.038, slideTo: 587.33, type: "sine", cutoff: 1400 },
+          { freq: 440.00, offset: 0.72, dur: 3.5, peak: 0.046, slideTo: 440.00, type: "triangle", cutoff: 880 }
         ],
         nextMin: 2200, nextRand: 1700
       },
-      // 5. 「フーン・ティーン」：深い低音から澄んだ上音へそっと広がるフレーズ
       {
         notes: [
-          { freq: 196.00, offset: 0.0, dur: 3.8, peak: 0.046, slideTo: 194.5, type: "sine", cutoff: 480 },
-          { freq: 523.25, offset: 0.95, dur: 2.9, peak: 0.032, slideTo: 523.25, type: "sine", cutoff: 1250 }
+          { freq: 196.00, offset: 0.0, dur: 3.8, peak: 0.050, slideTo: 194.5, type: "sine", cutoff: 540 },
+          { freq: 523.25, offset: 0.95, dur: 2.9, peak: 0.036, slideTo: 523.25, type: "sine", cutoff: 1350 }
         ],
         nextMin: 2300, nextRand: 1800
       },
-      // 6. 「ポー・ティーン・トーン」：柔らかな低音から澄んだ鈴音へ上り、中音へ静かに収まる3音
       {
         notes: [
-          { freq: 220.00, offset: 0.0, dur: 3.2, peak: 0.042, slideTo: 220.00, type: "triangle", cutoff: 620 },
-          { freq: 783.99, offset: 0.68, dur: 2.3, peak: 0.030, slideTo: 783.99, type: "sine", cutoff: 1500 },
-          { freq: 440.00, offset: 1.45, dur: 3.4, peak: 0.040, slideTo: 440.00, type: "sine", cutoff: 800 }
+          { freq: 220.00, offset: 0.0, dur: 3.2, peak: 0.046, slideTo: 220.00, type: "triangle", cutoff: 680 },
+          { freq: 783.99, offset: 0.68, dur: 2.3, peak: 0.034, slideTo: 783.99, type: "sine", cutoff: 1600 },
+          { freq: 440.00, offset: 1.45, dur: 3.4, peak: 0.044, slideTo: 440.00, type: "sine", cutoff: 860 }
         ],
         nextMin: 2400, nextRand: 1800
       },
-      // 7. 「トゥルル・フーン」：小さな水の雫が2つこぼれて深い余韻に溶けるフレーズ
       {
         notes: [
-          { freq: 587.33, offset: 0.0, dur: 1.5, peak: 0.030, slideTo: 587.33, type: "sine", cutoff: 1350 },
-          { freq: 659.25, offset: 0.34, dur: 1.7, peak: 0.032, slideTo: 659.25, type: "sine", cutoff: 1400 },
-          { freq: 293.66, offset: 0.92, dur: 3.8, peak: 0.044, slideTo: 291.5, type: "triangle", cutoff: 640 }
+          { freq: 587.33, offset: 0.0, dur: 1.5, peak: 0.034, slideTo: 587.33, type: "sine", cutoff: 1450 },
+          { freq: 659.25, offset: 0.34, dur: 1.7, peak: 0.036, slideTo: 659.25, type: "sine", cutoff: 1500 },
+          { freq: 293.66, offset: 0.92, dur: 3.8, peak: 0.048, slideTo: 291.5, type: "triangle", cutoff: 700 }
         ],
         nextMin: 2300, nextRand: 1800
       },
-      // 8. 「カーン（遠鳴り）」：少し長めに響いて空気に溶けていく澄んだ単音
       {
         notes: [
-          { freq: 880.00, offset: 0.0, dur: 4.2, peak: 0.028, slideTo: 878.0, type: "sine", cutoff: 1600 }
+          { freq: 880.00, offset: 0.0, dur: 4.2, peak: 0.032, slideTo: 878.0, type: "sine", cutoff: 1700 }
         ],
         nextMin: 2200, nextRand: 1700
       },
-      // 8b. 「コーン（高音遠鳴り）」：高めで澄んだ音がわずかに輪郭を保ちながらすっと消える響き
       {
         notes: [
-          { freq: 1046.50, offset: 0.0, dur: 2.5, peak: 0.027, slideTo: 1044.0, type: "triangle", cutoff: 2100 },
-          { freq: 1046.50, offset: 0.0, dur: 2.7, peak: 0.018, slideTo: 1046.50, type: "sine", cutoff: 2400 }
+          { freq: 1046.50, offset: 0.0, dur: 2.5, peak: 0.030, slideTo: 1044.0, type: "triangle", cutoff: 2200 },
+          { freq: 1046.50, offset: 0.0, dur: 2.7, peak: 0.020, slideTo: 1046.50, type: "sine", cutoff: 2500 }
         ],
         nextMin: 2100, nextRand: 1700
       },
-      // 9. 「フワァ・トーン」：ピッチがわずかに上がってから落ち着く、呼吸のような揺らぎ
       {
         notes: [
-          { freq: 261.63, offset: 0.0, dur: 2.6, peak: 0.038, slideTo: 277.18, type: "sine", cutoff: 700 },
-          { freq: 329.63, offset: 1.10, dur: 3.5, peak: 0.042, slideTo: 329.63, type: "triangle", cutoff: 820 }
+          { freq: 261.63, offset: 0.0, dur: 2.6, peak: 0.042, slideTo: 277.18, type: "sine", cutoff: 760 },
+          { freq: 329.63, offset: 1.10, dur: 3.5, peak: 0.046, slideTo: 329.63, type: "triangle", cutoff: 880 }
         ],
         nextMin: 2200, nextRand: 1800
       }
@@ -483,49 +476,54 @@
       }
       droneTimer = setTimeout(scheduleChime, delay);
     }
-    droneTimer = setTimeout(scheduleChime, 1100);
+    droneTimer = setTimeout(scheduleChime, 900);
   }
 
   function playTapSound(tapIndex, r, c) {
     var ctxAudio = ensureAudio();
     if (!ctxAudio || !seMaster || !seEnabled) return;
 
-    var now = ctxAudio.currentTime;
-    // 5回の介入ごとに少しずつ澄んだ音階を重ねる（ヨナ抜き／ペンタトニック系の落ち着く音）
-    var pentatonic = [523.25, 587.33, 659.25, 783.99, 880.00];
-    var posFactor = ((r + c) % 5) * 18;
-    var baseFreq = pentatonic[Math.min(pentatonic.length - 1, tapIndex)] + posFactor;
+    var startPlay = function() {
+      var now = ctxAudio.currentTime;
+      var pentatonic = [523.25, 587.33, 659.25, 783.99, 880.00];
+      var posFactor = ((r + c) % 5) * 18;
+      var baseFreq = pentatonic[Math.min(pentatonic.length - 1, tapIndex)] + posFactor;
 
-    // 1. 澄んだ水滴・小さな鈴のようなサイン波
-    var osc = ctxAudio.createOscillator();
-    var gain = ctxAudio.createGain();
-    osc.type = "sine";
-    osc.frequency.setValueAtTime(baseFreq * 1.12, now);
-    osc.frequency.exponentialRampToValueAtTime(baseFreq, now + 0.09);
+      var osc = ctxAudio.createOscillator();
+      var gain = ctxAudio.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(baseFreq * 1.12, now);
+      osc.frequency.exponentialRampToValueAtTime(baseFreq, now + 0.09);
 
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(0.32, now + 0.015);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.35);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(0.36, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.35);
 
-    osc.connect(gain);
-    gain.connect(seMaster);
-    osc.start(now);
-    osc.stop(now + 1.4);
+      osc.connect(gain);
+      gain.connect(seMaster);
+      osc.start(now);
+      osc.stop(now + 1.4);
 
-    // 2. ふんわり広がる上の倍音（光の滲みに合わせる）
-    var overtone = ctxAudio.createOscillator();
-    var overGain = ctxAudio.createGain();
-    overtone.type = "sine";
-    overtone.frequency.setValueAtTime(baseFreq * 1.5, now);
+      var overtone = ctxAudio.createOscillator();
+      var overGain = ctxAudio.createGain();
+      overtone.type = "sine";
+      overtone.frequency.setValueAtTime(baseFreq * 1.5, now);
 
-    overGain.gain.setValueAtTime(0.0001, now);
-    overGain.gain.linearRampToValueAtTime(0.08, now + 0.03);
-    overGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.9);
+      overGain.gain.setValueAtTime(0.0001, now);
+      overGain.gain.linearRampToValueAtTime(0.10, now + 0.03);
+      overGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.9);
 
-    overtone.connect(overGain);
-    overGain.connect(seMaster);
-    overtone.start(now);
-    overtone.stop(now + 0.95);
+      overtone.connect(overGain);
+      overGain.connect(seMaster);
+      overtone.start(now);
+      overtone.stop(now + 0.95);
+    };
+
+    if (ctxAudio.state === "suspended" || ctxAudio.state === "interrupted") {
+      ctxAudio.resume().then(startPlay).catch(startPlay);
+    } else {
+      startPlay();
+    }
   }
 
   function setBgmState(on) {
@@ -536,11 +534,11 @@
       var a = ensureAudio();
       if (a && bgmMaster) {
         bgmMaster.gain.cancelScheduledValues(a.currentTime);
-        bgmMaster.gain.setTargetAtTime(0.16, a.currentTime, 0.25);
+        bgmMaster.gain.setTargetAtTime(0.18, a.currentTime, 0.2);
       }
     } else if (audioCtx && bgmMaster) {
       bgmMaster.gain.cancelScheduledValues(audioCtx.currentTime);
-      bgmMaster.gain.setTargetAtTime(0.0, audioCtx.currentTime, 0.15);
+      bgmMaster.gain.setTargetAtTime(0.0, audioCtx.currentTime, 0.12);
     }
   }
 
@@ -552,7 +550,7 @@
       var a = ensureAudio();
       if (a && seMaster) {
         seMaster.gain.cancelScheduledValues(a.currentTime);
-        seMaster.gain.setTargetAtTime(0.24, a.currentTime, 0.08);
+        seMaster.gain.setTargetAtTime(0.28, a.currentTime, 0.08);
       }
     } else if (audioCtx && seMaster) {
       seMaster.gain.cancelScheduledValues(audioCtx.currentTime);
@@ -577,12 +575,48 @@
     return arr;
   }
 
+  function getGlowSprite(hue, satBucket) {
+    var hBucket = Math.round(((hue % 360) + 360) % 360 / (360 / GLOW_BUCKETS)) % GLOW_BUCKETS;
+    var hueVal = hBucket * (360 / GLOW_BUCKETS);
+    var key = hueVal + "_" + satBucket;
+    if (glowSpriteCache[key]) return glowSpriteCache[key];
+
+    var spriteSize = 160;
+    var half = spriteSize * 0.5;
+    var sc = document.createElement("canvas");
+    sc.width = spriteSize;
+    sc.height = spriteSize;
+    var sctx = sc.getContext("2d");
+
+    var sat = satBucket;
+    // 外側へ広がる柔らかいグロー
+    var outer = sctx.createRadialGradient(half, half, half * 0.06, half, half, half);
+    outer.addColorStop(0.0, "hsla(" + hueVal + ", " + Math.max(10, sat * 0.4) + "%, 98%, 0.95)");
+    outer.addColorStop(0.18, "hsla(" + hueVal + ", " + sat + "%, 74%, 0.62)");
+    outer.addColorStop(0.45, "hsla(" + hueVal + ", " + sat + "%, 60%, 0.22)");
+    outer.addColorStop(0.75, "hsla(" + hueVal + ", " + sat + "%, 52%, 0.05)");
+    outer.addColorStop(1.0, "hsla(" + hueVal + ", " + sat + "%, 50%, 0)");
+
+    sctx.fillStyle = outer;
+    sctx.beginPath();
+    sctx.arc(half, half, half, 0, Math.PI * 2);
+    sctx.fill();
+
+    glowSpriteCache[key] = sc;
+    return sc;
+  }
+
   function resize() {
-    var maxSide = Math.min(window.innerWidth - 36, window.innerHeight - 210, 480);
+    var maxSide = Math.min(window.innerWidth - 36, window.innerHeight - 220, 480);
     if (maxSide < 240) maxSide = 240;
-    var size = Math.floor(maxSide / N) * N;
-    canvas.width = size;
-    canvas.height = size;
+    cssSize = Math.floor(maxSide / N) * N;
+    dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+
+    canvas.style.width = cssSize + "px";
+    canvas.style.height = cssSize + "px";
+    canvas.width = Math.round(cssSize * dpr);
+    canvas.height = Math.round(cssSize * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
   function updateDots() {
@@ -694,19 +728,19 @@
   }
 
   function draw() {
-    var w = canvas.width;
+    var w = cssSize;
     var cell = w / N;
-    var baseRadius = cell * 0.36;
+    var baseRadius = cell * 0.34;
 
-    ctx.save();
-    ctx.shadowBlur = 0;
+    ctx.globalCompositeOperation = "source-over";
     ctx.fillStyle = "#05070c";
     ctx.fillRect(0, 0, w, w);
-    ctx.restore();
+
+    // 滲み・グローは加算合成で重ねてPC/スマホ双方で自然なボケ味を出す
+    ctx.globalCompositeOperation = "lighter";
 
     for (var i = 0; i < ripples.length; i++) {
       var rp = ripples[i];
-      ctx.save();
       var grad = ctx.createRadialGradient(rp.x, rp.y, 0, rp.x, rp.y, rp.r);
       grad.addColorStop(0, "hsla(" + rp.hue + ", 85%, 75%, " + (rp.alpha * 0.28).toFixed(3) + ")");
       grad.addColorStop(1, "hsla(" + rp.hue + ", 85%, 55%, 0)");
@@ -714,7 +748,6 @@
       ctx.beginPath();
       ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
       ctx.fill();
-      ctx.restore();
     }
 
     for (var r = 0; r < N; r++) {
@@ -729,20 +762,24 @@
           ? cellColorParams(r, c, age[r][c])
           : { hue: lastHue[r][c], sat: 68, light: 54 };
 
-        var rad = baseRadius * (0.6 + v * 0.4);
-        var col = "hsla(" + p.hue.toFixed(1) + ", " + p.sat + "%, " + p.light + "%, " + v.toFixed(3) + ")";
-        var glowCol = "hsla(" + p.hue.toFixed(1) + ", " + Math.max(20, p.sat) + "%, " + Math.max(50, p.light - 6) + "%, " + (v * 0.85).toFixed(3) + ")";
+        var satBucket = Math.round(p.sat / 20) * 20;
+        var sprite = getGlowSprite(p.hue, satBucket);
+        var glowDiameter = cell * (2.6 + v * 2.2);
 
-        ctx.save();
-        ctx.shadowBlur = cell * (0.45 + v * 0.9);
-        ctx.shadowColor = glowCol;
-        ctx.fillStyle = col;
+        ctx.globalAlpha = Math.min(1, v * 0.85);
+        ctx.drawImage(sprite, cx - glowDiameter * 0.5, cy - glowDiameter * 0.5, glowDiameter, glowDiameter);
+
+        var rad = baseRadius * (0.55 + v * 0.42);
+        ctx.globalAlpha = v;
+        ctx.fillStyle = "hsla(" + p.hue.toFixed(1) + ", " + p.sat + "%, " + p.light + "%, 1)";
         ctx.beginPath();
         ctx.arc(cx, cy, rad, 0, Math.PI * 2);
         ctx.fill();
-        ctx.restore();
       }
     }
+
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = "source-over";
   }
 
   canvas.addEventListener("pointerdown", function(e) {
@@ -759,7 +796,7 @@
     var tapIndex = MAX_TAPS - tapsLeft;
     playTapSound(tapIndex, r, c);
 
-    var cell = canvas.width / N;
+    var cell = cssSize / N;
     var nextHue = (hueBase + 28) % 360;
     ripples.push({
       x: c * cell + cell * 0.5,
@@ -785,6 +822,12 @@
     updateDots();
     captionEl.textContent = "介入 " + (MAX_TAPS - tapsLeft) + "/" + MAX_TAPS + " — 残り " + tapsLeft + " 回";
     draw();
+  });
+
+  document.addEventListener("visibilitychange", function() {
+    if (!document.hidden && audioCtx && (bgmEnabled || seEnabled)) {
+      audioCtx.resume().catch(function() {});
+    }
   });
 
   btnPause.addEventListener("click", function() {
